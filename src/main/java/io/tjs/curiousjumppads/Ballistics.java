@@ -44,6 +44,9 @@ public final class Ballistics {
   /** How far a searched arc peaks above the target, so it clears the edge of a ledge. */
   static final double CLEARANCE = 1.0;
 
+  /** How far {@link #solvePeak}'s peak may be from the height asked for, in blocks. */
+  static final double PEAK_TOLERANCE = 1.0;
+
   private Ballistics() {}
 
   /**
@@ -186,6 +189,42 @@ public final class Ballistics {
       }
     }
     return Optional.empty();
+  }
+
+  /**
+   * The arc to {@code delta} whose flight time puts its peak nearest {@code height} above the
+   * start. The flight time is a whole number of ticks, so the peak can be off by up to {@link
+   * #PEAK_TOLERANCE}.
+   *
+   * @param delta target minus start position, in blocks
+   * @param height wanted peak, in blocks above the start
+   * @param onGround whether the player starts on the ground
+   * @param boostInterval ticks between horizontal boosts, or 0 for none
+   * @param maxVelocity the cap per axis, in blocks per tick
+   * @return the launch velocity, or empty if no arc under the cap peaks within {@link
+   *     #PEAK_TOLERANCE} of {@code height} and {@link #CLEARANCE} above the target
+   */
+  public static Optional<Vector> solvePeak(
+      Vector delta, double height, boolean onGround, int boostInterval, double maxVelocity) {
+    Optional<Vector> best = Optional.empty();
+    double bestMiss = PEAK_TOLERANCE;
+    // The peak rises with the flight time, so the search stops once it is past the tolerance.
+    for (int ticks = MIN_TICKS; ticks <= MAX_TICKS; ticks++) {
+      Optional<Vector> v0 = solve(delta, ticks, onGround, boostInterval, maxVelocity);
+      if (v0.isEmpty()) {
+        continue;
+      }
+      double apex = simulate(v0.get(), ticks, onGround, boostInterval).apex();
+      if (apex > height + PEAK_TOLERANCE) {
+        break;
+      }
+      double miss = Math.abs(apex - height);
+      if (miss <= bestMiss && apex >= delta.getY() + CLEARANCE) {
+        best = v0;
+        bestMiss = miss;
+      }
+    }
+    return best;
   }
 
   /**

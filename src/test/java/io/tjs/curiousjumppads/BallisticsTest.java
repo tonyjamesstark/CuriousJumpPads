@@ -33,6 +33,28 @@ class BallisticsTest {
     assertTrue(end.apex() >= y + Ballistics.CLEARANCE, "arc does not clear the target");
   }
 
+  @ParameterizedTest
+  @CsvSource({
+    "8, 0, 0, 5", // short hop, low peak
+    "20, 0, 15, 30", // high lob
+    "10, 6, 0, 10", // onto a ledge
+    "-15, -10, 5, 3", // downhill
+  })
+  void peaksAtTheHeightAskedAndLands(double x, double y, double z, double height) {
+    Vector delta = new Vector(x, y, z);
+    Vector v0 = Ballistics.solvePeak(delta, height, true, 0, CAP).orElseThrow();
+
+    int ticks = Ballistics.landingTick(v0, true, 0, y);
+    assertLandsOn(delta, v0, Vector::new, ticks, true, 0, 0);
+    double apex = Ballistics.simulate(v0, ticks, true, 0).apex();
+    assertEquals(height, apex, Ballistics.PEAK_TOLERANCE);
+  }
+
+  @Test
+  void peakBelowTheTargetIsRefused() {
+    assertEquals(Optional.empty(), Ballistics.solvePeak(new Vector(5, 10, 0), 4, true, 0, CAP));
+  }
+
   @Test
   void airborneMatchesClosedForm() {
     Vector v0 = new Vector(2, 1.5, -1);

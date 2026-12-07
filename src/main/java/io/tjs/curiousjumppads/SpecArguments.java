@@ -15,7 +15,10 @@ import io.papermc.paper.command.brigadier.argument.resolvers.FinePositionResolve
 import io.papermc.paper.math.FinePosition;
 import org.bukkit.util.Vector;
 
-/** The {@code set|add|forward|to ... [boost]} arguments that both /launch and /jumppad set take. */
+/**
+ * The {@code set|add|forward|to|random ... [boost]} arguments that both /launch and /jumppad set
+ * take.
+ */
 public final class SpecArguments {
   /** Runs a command once its launch arguments are parsed. */
   public interface Executor {
@@ -33,6 +36,10 @@ public final class SpecArguments {
   /** The optional last word of every launch form, see {@link LaunchSpec#boost}. */
   public static final String BOOST = "boost";
 
+  // Landing spots stay in chunks a player keeps loaded.
+  private static final int MAX_RADIUS = 128;
+  private static final double MAX_HEIGHT = 384;
+
   private interface Spec {
     LaunchSpec make(CommandContext<CommandSourceStack> c, boolean boost)
         throws CommandSyntaxException;
@@ -41,8 +48,8 @@ public final class SpecArguments {
   private SpecArguments() {}
 
   /**
-   * Adds the {@code set}, {@code add}, {@code forward} and {@code to} branches under a node, each
-   * with an optional trailing {@code boost}.
+   * Adds the {@code set}, {@code add}, {@code forward}, {@code to} and {@code random} branches
+   * under a node, each with an optional trailing {@code boost}.
    *
    * @param <T> the node's builder type
    * @param node the node to extend, such as {@code /launch <targets>} or {@code /jumppad set}
@@ -79,7 +86,50 @@ public final class SpecArguments {
                                         new LaunchSpec.To(
                                             target(c), getInteger(c, "ticks"), boost))),
                         exec,
-                        (c, boost) -> new LaunchSpec.To(target(c), 0, boost))));
+                        (c, boost) -> new LaunchSpec.To(target(c), 0, boost))))
+        .then(
+            Commands.literal("random")
+                .then(
+                    Commands.argument("centre", ArgumentTypes.finePosition(true))
+                        .then(
+                            end(
+                                Commands.argument("radius", integer(1, MAX_RADIUS))
+                                    .then(
+                                        Commands.literal("ticks")
+                                            .then(
+                                                end(
+                                                    Commands.argument(
+                                                        "ticks", integer(1, Ballistics.MAX_TICKS)),
+                                                    exec,
+                                                    (c, boost) ->
+                                                        randomTo(
+                                                            c,
+                                                            new LaunchSpec.Arc.Ticks(
+                                                                getInteger(c, "ticks")),
+                                                            boost))))
+                                    .then(
+                                        Commands.literal("height")
+                                            .then(
+                                                end(
+                                                    Commands.argument(
+                                                        "height", doubleArg(1, MAX_HEIGHT)),
+                                                    exec,
+                                                    (c, boost) ->
+                                                        randomTo(
+                                                            c,
+                                                            new LaunchSpec.Arc.Peak(
+                                                                getDouble(c, "height")),
+                                                            boost)))),
+                                exec,
+                                (c, boost) -> randomTo(c, new LaunchSpec.Arc.Flattest(), boost)))));
+  }
+
+  private static LaunchSpec.RandomTo randomTo(
+      CommandContext<CommandSourceStack> c, LaunchSpec.Arc arc, boolean boost)
+      throws CommandSyntaxException {
+    FinePosition p = c.getArgument("centre", FinePositionResolver.class).resolve(c.getSource());
+    return new LaunchSpec.RandomTo(
+        new Vector(p.x(), p.y(), p.z()), getInteger(c, "radius"), arc, boost);
   }
 
   private static ArgumentBuilder<CommandSourceStack, ?> vector(Executor exec, boolean add) {

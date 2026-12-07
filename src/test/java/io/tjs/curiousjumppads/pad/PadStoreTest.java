@@ -47,6 +47,25 @@ class PadStoreTest {
     store.put(
         c,
         new Pad(new LaunchSpec.Velocity(new Vector(0, 2, 1), true, true), true, OptionalInt.of(0)));
+    store.put(
+        new BlockKey("world", 9, 70, 9),
+        new Pad(
+            new LaunchSpec.RandomTo(
+                new Vector(40.5, 64, -3.25), 12, new LaunchSpec.Arc.Ticks(30), true),
+            true,
+            OptionalInt.empty()));
+    store.put(
+        new BlockKey("world", 9, 71, 9),
+        new Pad(
+            new LaunchSpec.RandomTo(new Vector(0, 70, 0), 20, new LaunchSpec.Arc.Peak(15.5), false),
+            true,
+            OptionalInt.empty()));
+    store.put(
+        new BlockKey("world", 9, 72, 9),
+        new Pad(
+            new LaunchSpec.RandomTo(new Vector(0, 70, 0), 5, new LaunchSpec.Arc.Flattest(), false),
+            true,
+            OptionalInt.empty()));
     store.setEnabled(false);
 
     PadStore reloaded = store("pads.yml");

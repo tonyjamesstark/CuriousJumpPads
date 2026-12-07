@@ -12,6 +12,7 @@ Every command, permission and config key in CuriousJumpPads. New to the plugin? 
 | [`/launch <targets> forward <power> [lift]`](#launch) | `jumppads.launch` | Launch along the look direction |
 | [`/launch <targets> to <x> <y> <z> [ticks]`](#launch) | `jumppads.launch` | Land on a block |
 | [`/launch <targets> toward <entity> [ticks]`](#launch) | `jumppads.launch` | Land on an entity |
+| [`/launch <targets> random <x> <y> <z> <radius> [height <h> \| ticks <n>]`](#launch) | `jumppads.launch` | Scatter targets over an area |
 | [`/jumppad set <launch>`](#jumppad) | `jumppads.admin` | Make the looked-at block a pad |
 | [`/jumppad remove`](#jumppad) | `jumppads.admin` | Forget the looked-at pad |
 | [`/jumppad info`](#jumppad) | `jumppads.admin` | Show what the looked-at pad does |
@@ -35,10 +36,20 @@ Both commands work from players, the console and command blocks, with vanilla se
 | `forward <power> [lift]` | Along where each target looks, times `power`, plus `lift` upward |
 | `to <x> <y> <z> [ticks]` | Arc that lands in that block. `ticks` fixes the flight time; without it, the flattest arc that fits under `max-velocity` and clears the target by 1 block |
 | `toward <entity> [ticks]` | As `to`, aimed at an entity's feet, e.g. an armor stand used as a marker |
+| `random <x> <y> <z> <radius>` | As `to`, aimed at a random block within `radius` (1 to 128) blocks of x, z. Each target gets its own spot, so `@a` scatters a group over the area |
+| `random ... height <h>` | Each arc peaks `h` blocks above where that player launched, within 1 block |
+| `random ... ticks <n>` | Every target flies exactly `n` ticks, so a group lands together |
 
 - `to` rounds y down to the block floor: `to 20 100 0` lands on top of the block at y=99, and a
   command block's `~ ~1 ~` means "the block above me". Whole-number x and z are block centres.
-- `to` and `toward` skip gliding and flying players.
+- `random` spreads its picks evenly over the circle and aims at block centres. In each picked
+  column it takes the block a player can stand on (solid, two clear blocks above, no liquid)
+  nearest y, searching `radius` or 16 blocks above and below, whichever is more, so an area
+  indoors lands on its floor, not the roof. It skips unloaded chunks and spots no arc reaches.
+  After 16 failed picks for a player it tells the sender *No landing spot within ... blocks is
+  reachable...*. With `height`, a spot more than `h - 1` blocks above the launch is unreachable.
+- Without `height` or `ticks`, `random` takes the flattest arc, as `to` does.
+- `to`, `toward` and `random` skip gliding and flying players.
 - If no arc reaches the target, the sender is told: *Too far for one launch at max-velocity...*
   With `ticks`, an arc that would need more than `max-velocity` is refused the same way (*No arc
   reaches that point in exactly ... ticks*) instead of flying a capped, shorter arc.
@@ -61,6 +72,7 @@ players can use them.
 | `set set\|add <x> <y> <z>` | Pad that sets or adds a velocity |
 | `set forward <power> [lift]` | Pad that launches along the player's look direction |
 | `set to <x> <y> <z> [ticks]` | Pad that lands players on a block; `~` is relative to you, stored as absolute coordinates |
+| `set random <x> <y> <z> <radius> [height <h> \| ticks <n>]` | Pad that lands each player on a new random block in the area; `~` is relative to you, stored as absolute coordinates |
 | `remove` | Forget the pad; the block stays |
 | `info` | What the pad does, and whether it is disabled |
 | `list [world]` | Every pad, or only those in `world`, and whether pads are switched off |
