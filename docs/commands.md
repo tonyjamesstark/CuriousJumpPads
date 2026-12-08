@@ -43,11 +43,18 @@ Both commands work from players, the console and command blocks, with vanilla se
 - `to` rounds y down to the block floor: `to 20 100 0` lands on top of the block at y=99, and a
   command block's `~ ~1 ~` means "the block above me". Whole-number x and z are block centres.
 - `random` spreads its picks evenly over the circle and aims at block centres. In each picked
-  column it takes the block a player can stand on (solid, two clear blocks above, no liquid)
+  column it takes the block a player can stand on (solid, two clear blocks above, no liquid; never
+  magma, cactus or a campfire, nor fire, berry bushes, wither roses, powder snow, cobwebs or portals)
   nearest y, searching `radius` or 16 blocks above and below, whichever is more, so an area
   indoors lands on its floor, not the roof. It skips unloaded chunks and spots no arc reaches.
   After 16 failed picks for a player it tells the sender *No landing spot within ... blocks is
   reachable...*. With `height`, a spot more than `h - 1` blocks above the launch is unreachable.
+- `random` only picks a spot whose arc keeps the player clear of blocks the whole way, so it
+  never flies through a wall, into the side of a cliff or up into a low ceiling.
+- A `random` radius past one launch's reach (about 27 blocks from the ground at 3.9, see
+  [Limits](limits.md)) leaves many picks unreachable, so players of a group can be left behind.
+  Add `boost`, or keep the radius plus the distance to the area within reach.
+- A random spot can be another jump pad, which then launches the player again.
 - Without `height` or `ticks`, `random` takes the flattest arc, as `to` does.
 - `to`, `toward` and `random` skip gliding and flying players.
 - If no arc reaches the target, the sender is told: *Too far for one launch at max-velocity...*

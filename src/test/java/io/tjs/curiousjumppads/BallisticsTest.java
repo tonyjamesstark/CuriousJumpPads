@@ -3,6 +3,7 @@ package io.tjs.curiousjumppads;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.function.Supplier;
 import org.bukkit.util.Vector;
@@ -53,6 +54,16 @@ class BallisticsTest {
   @Test
   void peakBelowTheTargetIsRefused() {
     assertEquals(Optional.empty(), Ballistics.solvePeak(new Vector(5, 10, 0), 4, true, 0, CAP));
+  }
+
+  @Test
+  void pathEndsWhereTheSimulationDoes() {
+    Vector v0 = new Vector(1.2, 1.5, -0.4);
+    List<Vector> path = Ballistics.path(v0, 30, true, 5);
+
+    assertEquals(30, path.size());
+    assertEquals(Ballistics.simulate(v0, 1, true, 5).position(), path.getFirst());
+    assertEquals(Ballistics.simulate(v0, 30, true, 5).position(), path.getLast());
   }
 
   @Test

@@ -1,7 +1,7 @@
 # Command block design
 
 No plugin pads needed; useful for map builders and adventure maps. `~` in a command block is
-relative to the command block's centre. `tests/launch.js` covers layouts A to C, and D's command run from the console.
+relative to the command block's centre. `tests/launch.js` covers layouts A to D.
 Command blocks are on by default in 26.2 (game rule `command_blocks_work`; the old
 `enable-command-block` server property is gone).
 

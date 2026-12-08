@@ -1,6 +1,9 @@
 package io.tjs.curiousjumppads;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
+import java.util.function.Consumer;
 import org.bukkit.util.Vector;
 
 /**
@@ -83,11 +86,32 @@ public final class Ballistics {
    * @return the state after {@code ticks} ticks
    */
   static State simulate(Vector v0, int ticks, boolean onGround, int boostInterval, int phase) {
+    return simulate(v0, ticks, onGround, boostInterval, phase, p -> {});
+  }
+
+  /**
+   * Where a flight is after each of its ticks.
+   *
+   * @param v0 launch velocity
+   * @param ticks ticks to run
+   * @param onGround whether the first tick starts on the ground
+   * @param boostInterval ticks between horizontal boosts, or 0 for none
+   * @return {@code ticks} displacements from the start, in order
+   */
+  static List<Vector> path(Vector v0, int ticks, boolean onGround, int boostInterval) {
+    List<Vector> path = new ArrayList<>();
+    simulate(v0, ticks, onGround, boostInterval, 0, p -> path.add(p.clone()));
+    return path;
+  }
+
+  private static State simulate(
+      Vector v0, int ticks, boolean onGround, int boostInterval, int phase, Consumer<Vector> each) {
     Vector pos = new Vector();
     Vector vel = v0.clone();
     double apex = 0;
     for (int t = 0; t < ticks; t++) {
       pos.add(vel);
+      each.accept(pos);
       apex = Math.max(apex, pos.getY());
       double friction = t == 0 && onGround ? GROUND_FRICTION : AIR_FRICTION;
       vel.setX(vel.getX() * friction)

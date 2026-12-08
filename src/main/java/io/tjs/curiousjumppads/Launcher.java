@@ -1,9 +1,13 @@
 package io.tjs.curiousjumppads;
 
+import java.util.EnumSet;
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Supplier;
 import java.util.random.RandomGenerator;
+import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
@@ -12,6 +16,24 @@ import org.bukkit.util.Vector;
 /** Turns a {@link LaunchSpec} into a velocity, caps it and applies it to a player. */
 public final class Launcher {
   private static final int RANDOM_ATTEMPTS = 16;
+  // The corners and heights of a standing player's box checked along a random arc, just inside
+  // its 0.3 half-width so a player pressed against a wall does not start out blocked.
+  private static final double[] HALF_WIDTH = {-0.29, 0.29};
+  private static final double[] BODY_HEIGHTS = {0.1, 0.9, 1.79};
+  // A random landing never hurts, traps or teleports the player.
+  private static final Set<Material> HARMFUL_FLOORS =
+      EnumSet.of(Material.MAGMA_BLOCK, Material.CACTUS, Material.CAMPFIRE, Material.SOUL_CAMPFIRE);
+  private static final Set<Material> HARMFUL_SPACES =
+      EnumSet.of(
+          Material.FIRE,
+          Material.SOUL_FIRE,
+          Material.SWEET_BERRY_BUSH,
+          Material.WITHER_ROSE,
+          Material.POWDER_SNOW,
+          Material.COBWEB,
+          Material.NETHER_PORTAL,
+          Material.END_PORTAL,
+          Material.END_GATEWAY);
   // Even a small area on hilly ground finds floor this far above or below its centre.
   private static final int MIN_SEARCH_HEIGHT = 16;
 
@@ -118,7 +140,7 @@ public final class Launcher {
                   + r.arc().describe()
                   + " at max-velocity "
                   + maxVelocity
-                  + ".");
+                  + (r.boost() ? "." : "; add boost or use a smaller radius."));
         }
         velocity = aim.get().velocity();
         target = aim.get().target();
@@ -181,11 +203,64 @@ public final class Launcher {
         continue;
       }
       Optional<Vector> arc = arc(player, spot.get(), r.arc(), onGround, boostInterval, maxVelocity);
-      if (arc.isPresent()) {
+      if (arc.isPresent() && clear(player, spot.get(), arc.get(), onGround, boostInterval)) {
         return Optional.of(new Aim(spot.get(), arc.get()));
       }
     }
     return Optional.empty();
+  }
+
+  // Whether the player's box stays out of blocks along the arc, sampled every half block, so a
+  // spot behind a wall or on top of a cliff is not picked through it. Each tick moves along y
+  // first and then across, the order vanilla resolves collisions in. The last tick is not
+  // checked: the arc ends just inside the floor it lands on.
+  private static boolean clear(
+      Player player, Vector spot, Vector v0, boolean onGround, int boostInterval) {
+    Vector from = player.getLocation().toVector();
+    double dy = spot.getY() - from.getY();
+    List<Vector> path =
+        Ballistics.path(
+            v0, Ballistics.landingTick(v0, onGround, boostInterval, dy), onGround, boostInterval);
+    Vector previous = new Vector();
+    for (Vector next : path.subList(0, Math.max(0, path.size() - 1))) {
+      Vector risen = previous.clone().setY(next.getY());
+      if (blocked(player.getWorld(), from, previous, risen)
+          || blocked(player.getWorld(), from, risen, next)) {
+        return false;
+      }
+      previous = next;
+    }
+    return true;
+  }
+
+  // Whether the box hits a block anywhere on the straight move from a to b, relative to start.
+  private static boolean blocked(World world, Vector start, Vector a, Vector b) {
+    int steps = (int) Math.ceil(a.distance(b) / 0.5);
+    for (int k = 1; k <= steps; k++) {
+      if (blocked(
+          world, a.clone().add(b.clone().subtract(a).multiply(k / (double) steps)).add(start))) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private static boolean blocked(World world, Vector feet) {
+    for (double dx : HALF_WIDTH) {
+      for (double dz : HALF_WIDTH) {
+        for (double dy : BODY_HEIGHTS) {
+          Block b =
+              world.getBlockAt(
+                  (int) Math.floor(feet.getX() + dx),
+                  (int) Math.floor(feet.getY() + dy),
+                  (int) Math.floor(feet.getZ() + dz));
+          if (!b.isPassable()) {
+            return true;
+          }
+        }
+      }
+    }
+    return false;
   }
 
   /**
@@ -221,11 +296,14 @@ public final class Launcher {
   }
 
   private static boolean standable(Block floor) {
-    return floor.isSolid() && open(floor.getRelative(0, 1, 0)) && open(floor.getRelative(0, 2, 0));
+    return floor.isSolid()
+        && !HARMFUL_FLOORS.contains(floor.getType())
+        && open(floor.getRelative(0, 1, 0))
+        && open(floor.getRelative(0, 2, 0));
   }
 
   private static boolean open(Block b) {
-    return b.isPassable() && !b.isLiquid();
+    return b.isPassable() && !b.isLiquid() && !HARMFUL_SPACES.contains(b.getType());
   }
 
   private static double clamp(double v, double maxVelocity) {
